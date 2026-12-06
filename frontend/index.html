@@ -12,7 +12,7 @@
     }
 
     body {
-      max-width: 960px;
+      max-width: 1000px;
       margin: 0 auto;
       padding: 24px;
     }
@@ -34,6 +34,7 @@
       background: #fff5d8;
       border-radius: 8px;
       padding: 12px;
+      line-height: 1.5;
     }
 
     form {
@@ -49,7 +50,7 @@
       font-weight: bold;
     }
 
-    input {
+    input, select {
       box-sizing: border-box;
       min-height: 44px;
       padding: 10px;
@@ -74,7 +75,7 @@
       background: #24482e;
     }
 
-    button:focus-visible, input:focus-visible {
+    button:focus-visible, input:focus-visible, select:focus-visible {
       outline: 3px solid #d28b19;
       outline-offset: 2px;
     }
@@ -108,6 +109,19 @@
       font-weight: bold;
     }
 
+    .mensagem {
+      min-height: 24px;
+      font-weight: bold;
+    }
+
+    .mensagem.erro {
+      color: #a12622;
+    }
+
+    .mensagem.sucesso {
+      color: #315d3c;
+    }
+
     @media (max-width: 600px) {
       body {
         padding: 12px;
@@ -126,16 +140,17 @@
 <body>
   <header>
     <h1>Cantinho da Roça</h1>
-    <p>Protótipo acadêmico para consulta e controle de estoque.</p>
+    <p>Protótipo acadêmico para cadastro e controle de estoque.</p>
     <p class="aviso">
       Demonstração com dados fictícios. As alterações ficam salvas neste navegador
-      e ainda não são enviadas para um banco de dados.
+      e ainda não são enviadas para um servidor ou banco de dados.
     </p>
   </header>
 
   <main>
     <section aria-labelledby="titulo-cadastro">
       <h2 id="titulo-cadastro">Cadastrar produto</h2>
+
       <form id="form-produto">
         <label>
           Nome do produto
@@ -157,6 +172,35 @@
 
         <button type="submit">Adicionar produto</button>
       </form>
+      <p id="mensagem-cadastro" class="mensagem" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="titulo-movimentacao">
+      <h2 id="titulo-movimentacao">Registrar movimentação</h2>
+
+      <form id="form-movimentacao">
+        <label>
+          Tipo de movimentação
+          <select id="tipo-movimentacao" required>
+            <option value="entrada">Entrada</option>
+            <option value="venda">Venda</option>
+          </select>
+        </label>
+
+        <label>
+          Produto
+          <select id="produto-movimentacao" required></select>
+        </label>
+
+        <label>
+          Quantidade
+          <input id="quantidade-movimentacao" type="number"
+                 min="1" step="1" required>
+        </label>
+
+        <button type="submit">Registrar movimentação</button>
+      </form>
+      <p id="mensagem-movimentacao" class="mensagem" role="status" aria-live="polite"></p>
     </section>
 
     <section aria-labelledby="titulo-estoque">
@@ -176,33 +220,77 @@
       </div>
       <p id="mensagem-vazia" hidden>Nenhum produto cadastrado.</p>
     </section>
+
+    <section aria-labelledby="titulo-historico">
+      <h2 id="titulo-historico">Histórico de movimentações</h2>
+      <div class="tabela-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Data e hora</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Produto</th>
+              <th scope="col">Quantidade</th>
+            </tr>
+          </thead>
+          <tbody id="lista-movimentacoes"></tbody>
+        </table>
+      </div>
+      <p id="mensagem-historico-vazio">Ainda não há movimentações registradas.</p>
+    </section>
   </main>
 
   <script>
-    const chaveEstoque = "cantinhoDaRocaProdutos";
+    const chaveProdutos = "cantinhoDaRocaProdutos";
+    const chaveMovimentacoes = "cantinhoDaRocaMovimentacoes";
 
     const produtosIniciais = [
-      { nome: "Queijo artesanal", quantidade: 6, minimo: 2 },
-      { nome: "Mel puro", quantidade: 3, minimo: 5 },
-      { nome: "Biscoito caseiro", quantidade: 12, minimo: 4 }
+      { id: "queijo", nome: "Queijo artesanal", quantidade: 8, minimo: 2 },
+      { id: "mel", nome: "Mel puro", quantidade: 3, minimo: 5 },
+      { id: "biscoito", nome: "Biscoito caseiro", quantidade: 12, minimo: 4 }
     ];
 
-    function carregarProdutos() {
-      const dadosSalvos = localStorage.getItem(chaveEstoque);
-
-      if (dadosSalvos) {
-        try {
-          return JSON.parse(dadosSalvos);
-        } catch {
-          localStorage.removeItem(chaveEstoque);
-        }
+    function carregarLista(chave, valorInicial) {
+      try {
+        const dados = localStorage.getItem(chave);
+        return dados ? JSON.parse(dados) : valorInicial;
+      } catch {
+        return valorInicial;
       }
-
-      localStorage.setItem(chaveEstoque, JSON.stringify(produtosIniciais));
-      return [...produtosIniciais];
     }
 
-    let produtos = carregarProdutos();
+    let produtos = carregarLista(chaveProdutos, produtosIniciais);
+    let movimentacoes = carregarLista(chaveMovimentacoes, []);
+
+    function salvarDados() {
+      localStorage.setItem(chaveProdutos, JSON.stringify(produtos));
+      localStorage.setItem(chaveMovimentacoes, JSON.stringify(movimentacoes));
+    }
+
+    function mostrarMensagem(elemento, texto, tipo) {
+      elemento.textContent = texto;
+      elemento.className = `mensagem ${tipo}`;
+    }
+
+    function atualizarSeletorProdutos() {
+      const seletor = document.getElementById("produto-movimentacao");
+      seletor.replaceChildren();
+
+      if (produtos.length === 0) {
+        const opcao = document.createElement("option");
+        opcao.value = "";
+        opcao.textContent = "Cadastre um produto primeiro";
+        seletor.appendChild(opcao);
+        return;
+      }
+
+      produtos.forEach((produto) => {
+        const opcao = document.createElement("option");
+        opcao.value = produto.id;
+        opcao.textContent = produto.nome;
+        seletor.appendChild(opcao);
+      });
+    }
 
     function exibirProdutos() {
       const lista = document.getElementById("lista-produtos");
@@ -213,15 +301,12 @@
 
       produtos.forEach((produto) => {
         const linha = document.createElement("tr");
-        const situacao = produto.quantidade <= produto.minimo
-          ? "Estoque baixo"
-          : "Estoque normal";
-
+        const estoqueBaixo = produto.quantidade <= produto.minimo;
         const valores = [
           produto.nome,
           produto.quantidade,
           produto.minimo,
-          situacao
+          estoqueBaixo ? "Estoque baixo" : "Estoque normal"
         ];
 
         valores.forEach((valor, indice) => {
@@ -229,11 +314,37 @@
           celula.textContent = valor;
 
           if (indice === 3) {
-            celula.className = produto.quantidade <= produto.minimo
-              ? "baixo"
-              : "normal";
+            celula.className = estoqueBaixo ? "baixo" : "normal";
           }
 
+          linha.appendChild(celula);
+        });
+
+        lista.appendChild(linha);
+      });
+
+      atualizarSeletorProdutos();
+    }
+
+    function exibirMovimentacoes() {
+      const lista = document.getElementById("lista-movimentacoes");
+      const mensagemVazia = document.getElementById("mensagem-historico-vazio");
+
+      lista.replaceChildren();
+      mensagemVazia.hidden = movimentacoes.length > 0;
+
+      [...movimentacoes].reverse().forEach((movimentacao) => {
+        const linha = document.createElement("tr");
+        const valores = [
+          new Date(movimentacao.data).toLocaleString("pt-BR"),
+          movimentacao.tipo === "entrada" ? "Entrada" : "Venda",
+          movimentacao.nomeProduto,
+          movimentacao.quantidade
+        ];
+
+        valores.forEach((valor) => {
+          const celula = document.createElement("td");
+          celula.textContent = valor;
           linha.appendChild(celula);
         });
 
@@ -247,10 +358,11 @@
       const nome = document.getElementById("nome").value.trim();
       const quantidade = Number(document.getElementById("quantidade").value);
       const minimo = Number(document.getElementById("minimo").value);
+      const mensagem = document.getElementById("mensagem-cadastro");
 
       if (!nome || !Number.isInteger(quantidade) || !Number.isInteger(minimo)
           || quantidade < 0 || minimo < 0) {
-        alert("Informe um nome e quantidades inteiras iguais ou maiores que zero.");
+        mostrarMensagem(mensagem, "Informe dados válidos. As quantidades devem ser inteiras e não negativas.", "erro");
         return;
       }
 
@@ -259,17 +371,76 @@
       );
 
       if (nomeJaExiste) {
-        alert("Já existe um produto com esse nome.");
+        mostrarMensagem(mensagem, "Já existe um produto com esse nome.", "erro");
         return;
       }
 
-      produtos.push({ nome, quantidade, minimo });
-      localStorage.setItem(chaveEstoque, JSON.stringify(produtos));
+      produtos.push({
+        id: crypto.randomUUID(),
+        nome,
+        quantidade,
+        minimo
+      });
+
+      salvarDados();
       evento.target.reset();
       exibirProdutos();
+      mostrarMensagem(mensagem, "Produto cadastrado.", "sucesso");
     });
 
+    document.getElementById("form-movimentacao").addEventListener("submit", (evento) => {
+      evento.preventDefault();
+
+      const tipo = document.getElementById("tipo-movimentacao").value;
+      const produtoId = document.getElementById("produto-movimentacao").value;
+      const quantidade = Number(document.getElementById("quantidade-movimentacao").value);
+      const mensagem = document.getElementById("mensagem-movimentacao");
+      const produto = produtos.find((item) => item.id === produtoId);
+
+      if (!produto) {
+        mostrarMensagem(mensagem, "Cadastre um produto antes de registrar uma movimentação.", "erro");
+        return;
+      }
+
+      if (!Number.isInteger(quantidade) || quantidade <= 0) {
+        mostrarMensagem(mensagem, "A quantidade deve ser um número inteiro maior que zero.", "erro");
+        return;
+      }
+
+      if (tipo === "venda" && quantidade > produto.quantidade) {
+        mostrarMensagem(mensagem, "Venda não registrada: a quantidade informada supera o estoque disponível.", "erro");
+        return;
+      }
+
+      if (tipo === "entrada") {
+        produto.quantidade += quantidade;
+      } else {
+        produto.quantidade -= quantidade;
+      }
+
+      movimentacoes.push({
+        tipo,
+        quantidade,
+        produtoId: produto.id,
+        nomeProduto: produto.nome,
+        data: new Date().toISOString()
+      });
+
+      salvarDados();
+      evento.target.reset();
+      exibirProdutos();
+      exibirMovimentacoes();
+
+      mostrarMensagem(
+        mensagem,
+        `${tipo === "entrada" ? "Entrada" : "Venda"} registrada. Saldo atual de ${produto.nome}: ${produto.quantidade}.`,
+        "sucesso"
+      );
+    });
+
+    salvarDados();
     exibirProdutos();
+    exibirMovimentacoes();
   </script>
 </body>
 </html>
