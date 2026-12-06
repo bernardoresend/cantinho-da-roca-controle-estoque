@@ -26,3 +26,7 @@ Java, Spring Boot, HTML, CSS, JavaScript e PostgreSQL. Essas tecnologias são um
 ## Dados e situação do projeto
 
 Os dados usados no protótipo serão fictícios. Este repositório está em desenvolvimento. A implementação e a validação com a representante do público-alvo ainda estão planejadas.
+
+## Situação atual do protótipo
+
+A primeira versão do protótipo foi criada com HTML, CSS e JavaScript. Ela permite cadastrar produtos, consultar o estoque, registrar entradas e vendas e visualizar um histórico de movimentações. Os dados ficam salvos no armazenamento local do navegador. Esta versão ainda não utiliza backend nem banco de dados.
